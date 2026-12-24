@@ -37,6 +37,10 @@ usable, and `rbemc` refuses it. It is the only one that scans below 24 MHz.
 
 ## Use
 
+New to this? Start with the [tutorial for builders](docs/builder-guide.md): what to look for, how to find
+the part that radiates, and how to confirm a cure. [frequencies.md](docs/frequencies.md) lists the
+frequencies that matter to each device.
+
 ```bash
 rbemc guide        # the whole procedure, step by step
 ```
