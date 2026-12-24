@@ -86,7 +86,8 @@ threshold comes from off-1 against off-2, not from a fixed number.
 5. One aircraft, with the owner. Then a page in `rb-manuals`.
 6. DEB and OTA package: **built**, installed in a Debian Trixie container, not yet on a unit. They
    hold the command-line tool only, without a service.
-7. Maybe an RB-01 addon, once the command-line tool is trusted.
+7. A web interface that shows one band live: **planned**, see [plan-web.md](plan-web.md).
+8. Maybe an RB-01 addon, once the command-line tool is trusted.
 
 ## To measure with a real receiver
 
