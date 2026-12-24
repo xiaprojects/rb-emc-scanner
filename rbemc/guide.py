@@ -18,10 +18,10 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
 from pathlib import Path
 
+from rbemc.procedure import steps
 from rbemc.sdr import SdrError
 
 __all__ = ["run_guide"]
@@ -36,17 +36,6 @@ Before you start:
   - Note what is connected. Keep phones and tablets away.
   - Leave the receiver plugged in for ten minutes: its level moves while it warms up.
 """
-
-
-def _label(device: str, used: set[str]) -> str:
-    base = re.sub(r"[^a-z0-9]+", "-", device.lower()).strip("-") or "device"
-    if base in ("off", "load") or base.startswith(("off-", "load-")):
-        base = f"device-{base}"
-    label, n = base, 2
-    while label in used:
-        label, n = f"{base}-{n}", n + 1
-    used.add(label)
-    return label
 
 
 def run_guide(scan: Callable[..., Path], compare: Callable[[list[Path]], int], *,
@@ -73,22 +62,11 @@ def run_guide(scan: Callable[..., Path], compare: Callable[[list[Path]], int], *
         say("No device, nothing to do.")
         return 1
 
+    load = ask("Do you have a 50 ohm load for the receiver? It shows the receiver's own false "
+               "signals. [y/N] ").strip().lower().startswith("y")
     paths: list[Path] = []
-    if ask("Do you have a 50 ohm load for the receiver? It shows the receiver's own false "
-           "signals. [y/N] ").strip().lower().startswith("y"):
-        ask("Put the load in place of the antenna, then press Enter. ")
-        paths.append(scan_or_retry("load-1"))
-        ask("Put the antenna back in its place, then press Enter. ")
-
-    ask("Switch EVERYTHING off, then press Enter for two scans. ")
-    paths += [scan_or_retry("off-1"), scan_or_retry("off-2")]
-    used: set[str] = set()
-    for device in devices:
-        ask(f"Switch on ONLY {device}, wait until it has started, then press Enter. ")
-        paths.append(scan_or_retry(_label(device, used), device=device))
-    if len(devices) > 1:
-        ask("Switch on ALL the devices together, wait, then press Enter. ")
-        paths.append(scan_or_retry(_label("all together", used), device="all together"))
-    ask("Switch EVERYTHING off again, then press Enter for the last scan. ")
-    paths.append(scan_or_retry("off-3"))
+    for step in steps(devices, load):
+        if step.label != "off-2":           # the second one follows at once, nothing changes
+            ask(f"{step.ask} Then press Enter. ")
+        paths.append(scan_or_retry(step.label, step.device))
     return compare(paths)

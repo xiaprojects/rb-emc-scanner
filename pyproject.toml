@@ -17,7 +17,7 @@ build-backend = "setuptools.build_meta"
 include = ["rbemc*"]
 
 [tool.setuptools.package-data]
-rbemc = ["data/*.json"]
+rbemc = ["data/*.json", "web/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

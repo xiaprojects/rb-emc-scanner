@@ -16,6 +16,7 @@
 
 """rb-emc-scanner: what each avionics device adds to the radio noise. It only receives.
 
+    rbemc web                            the same in a browser, with a live view of one band
     rbemc guide                          the whole procedure, step by step
     rbemc devices                        list the receivers
     rbemc scan --label off-1             one sweep with everything off
@@ -59,6 +60,13 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("guide", help="the whole procedure, step by step",
                        parents=[common, receiver])
     p.add_argument("--dir", type=Path, help="new folder for the scans and the report")
+    p = sub.add_parser("web", help="a page on the local network: live view, scans, report",
+                       parents=[common, receiver])
+    p.add_argument("--dir", type=Path, help="folder of the scans: a new one, or one to go on with")
+    p.add_argument("--host", default="0.0.0.0", metavar="IP",
+                   help="address to listen on (default: all; 127.0.0.1: only this computer)")
+    p.add_argument("--port", type=int, default=8092, choices=range(65536), metavar="N",
+                   help="default 8092")
     p = sub.add_parser("scan", help="one sweep to a file", parents=[common, receiver])
     p.add_argument("--label", required=True, help="off-1, load-1, or the device that is on")
     p.add_argument("--device", help="name of the device for the report (default: the label)")
@@ -125,6 +133,10 @@ def _spurs(cfg: dict, path: Path) -> int:
     return 0
 
 
+def _new_folder() -> Path:
+    return Path(f"rbemc-{datetime.now():%Y%m%d-%H%M}")
+
+
 def _run(args) -> int:
     if args.command == "devices":
         return _devices()
@@ -140,11 +152,16 @@ def _run(args) -> int:
     if args.command == "spurs":
         return _spurs(cfg, _path(args.dir, args.scan))
 
-    from rbemc.guide import run_guide
     cfg = _with_options(cfg, args)
+    if args.command == "web":
+        from rbemc.session import Session
+        from rbemc.web import serve
+        return serve(Session(cfg, args.dir or _new_folder()), args.host, args.port)
+
+    from rbemc.guide import run_guide
     if not cfg["scan"]["antenna"].strip():
         cfg["scan"]["antenna"] = input("Which antenna is on the receiver, and where is it? ")
-    folder = args.dir or Path(f"rbemc-{datetime.now():%Y%m%d-%H%M}")
+    folder = args.dir or _new_folder()
     return run_guide(lambda label, device=None: run_scan(cfg, label, folder, device=device),
                      lambda paths: _compare(cfg, paths, folder))
 

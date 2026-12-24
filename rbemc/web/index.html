@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<!--
+This file is part of RB.
+
+Copyright (C) 2026 XIAPROJECTS SRL
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published
+by the Free Software Foundation, version 3.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RB EMC scanner</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="brand">RB EMC scanner</div>
+  <nav aria-label="Pages"><a href="#live">Live</a><a href="#measure">Measure</a><a href="#report">Report</a></nav>
+  <div id="status" role="status"></div>
+</header>
+<div id="error" role="alert" hidden></div>
+
+<main id="live" hidden>
+  <div id="bands" role="group" aria-label="Band, most serious first"></div>
+  <div class="cols">
+    <section class="card wide">
+      <div class="top">
+        <div id="big" class="big"></div>
+        <div class="say"><h1 id="head"></h1><p id="sub" class="quiet"></p></div>
+        <div class="buttons">
+          <button id="pause"></button>
+          <button id="reference" class="primary">Everything is off: take the reference</button>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="k-now"></i>Now</span><span id="k-ref"><i class="k-ref"></i>Quiet reference, everything off</span>
+        <span id="k-add"><i class="k-add"></i>Added</span><span id="tip"></span>
+      </div>
+      <div class="graph"><canvas id="graph" role="img" aria-label="Level now and during the last 60 seconds"></canvas></div>
+      <div class="legend small" id="scale"><span id="scale-text"></span></div>
+    </section>
+    <aside>
+      <section class="card">
+        <h2>Strongest now</h2>
+        <div id="peaks"></div>
+        <p id="peaks-none" class="quiet"></p>
+        <a id="find" class="button primary" href="#hunt">Find the cable</a>
+      </section>
+      <section class="card">
+        <h2>What did you just switch?</h2>
+        <p class="quiet">Tap it to put a mark on the history.</p>
+        <div id="marks" class="stack"></div>
+        <form id="mark-form" class="row"><label class="sr" for="mark-text">Something else</label>
+          <input id="mark-text" maxlength="80" placeholder="Something else" autocomplete="off"><button>Mark</button></form>
+      </section>
+      <section class="card">
+        <h2><label for="gain">Gain</label></h2>
+        <p class="quiet">Lower it if the receiver is overloaded. A change needs a new reference, and new scans.</p>
+        <select id="gain"></select>
+      </section>
+      <section class="card"><strong>Live is for searching.</strong> To know what each device adds, with a report, use <a href="#measure">Measure</a>.</section>
+    </aside>
+  </div>
+</main>
+
+<main id="hunt" class="narrow" hidden>
+  <a href="#live" class="back">Back to Live</a>
+  <h1>Find the cable</h1>
+  <p id="hunt-what" class="quiet"></p>
+  <div id="hunt-big" class="huge"></div>
+  <p id="hunt-sub" class="quiet"></p>
+  <canvas id="hunt-graph" role="img" aria-label="Increase during the last 60 seconds"></canvas>
+  <p>Take the reference with the loop you use here, everything off. Then move it slowly along one cable, always at the same distance. The number rises near the part that radiates.</p>
+  <form id="spot-form" class="stack"><label for="spot-text">Where is the loop now?</label>
+    <input id="spot-text" maxlength="80" autocomplete="off" placeholder="Data cable, at the display">
+    <div class="row"><button class="primary grow">Save this spot</button><button type="button" id="sound" aria-pressed="false">Sound off</button></div></form>
+  <section><h2>Saved spots</h2><div id="spots"></div><button id="spots-clear" hidden>Clear the list</button></section>
+  <p class="quiet">Compare these numbers only with each other. A phone makes radio noise too: use flight mode with Wi-Fi on, and keep it away from the loop.</p>
+</main>
+
+<main id="measure" hidden>
+  <div class="cols">
+    <section class="card side">
+      <h2 id="folder"></h2>
+      <ol id="steps"></ol>
+      <form id="device-form" class="row"><label class="sr" for="device-name">Device</label>
+        <input id="device-name" maxlength="80" placeholder="Device, like USB charger" autocomplete="off"><button>Add</button></form>
+      <label class="check"><input type="checkbox" id="load"> I have a 50 ohm load for the receiver</label>
+    </section>
+    <div class="wide stack-l">
+      <section class="card">
+        <h2><label for="antenna">Antenna, and where it is</label></h2>
+        <form id="antenna-form" class="row"><input id="antenna" maxlength="80" placeholder="short whip, on the glareshield" autocomplete="off" class="grow"><button>Keep</button></form>
+        <p class="quiet">It stays in this place until the last scan.</p>
+      </section>
+      <section class="card" id="now">
+        <h1 id="step-title"></h1>
+        <p id="step-ask" class="lead"></p>
+        <div id="progress" hidden><div class="between"><strong id="part"></strong><span id="left" class="quiet"></span></div><progress id="bar"></progress></div>
+        <ul id="notes"></ul>
+        <div class="buttons"><button id="step-go" class="primary"></button><button id="step-stop">Stop this scan</button><a id="to-report" class="button" href="#report">Open the report</a></div>
+      </section>
+      <section class="card">
+        <h2>Before you start</h2>
+        <ul><li>Outside, away from the hangar. Engine off, on battery.</li><li>The receiver plugged in for ten minutes: its level moves while it warms up.</li><li>Nobody transmits while the receiver is connected.</li><li>Phones off or far away. A tablet or phone that shows this page stays where it is.</li></ul>
+        <p class="quiet">The files are the same ones that <code>rbemc scan</code> writes. You can go on from the terminal.</p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<main id="report" hidden>
+  <p id="report-wait" class="card"></p>
+  <div class="cols" id="report-body" hidden>
+    <section class="card wide">
+      <h1 id="report-head"></h1>
+      <p class="quiet">Increase over the scans with everything off. Bands are in order of risk.</p>
+      <div class="scroll"><table id="table"></table></div>
+      <p class="quiet">"Under" means that no increase was seen, and that a smaller one would not have shown. It is not proof that there is none.</p>
+    </section>
+    <aside>
+      <section class="card" id="warnings-card"><h2>Warnings</h2><ul id="warnings"></ul></section>
+      <section class="card"><h2>Not scanned</h2><ul id="gaps"></ul></section>
+      <section class="card" id="advice-card"><h2>Things to try</h2><ul id="advice"></ul></section>
+      <section class="card"><h2>Save the report</h2><div class="buttons"><a class="button" href="/report.html">Web page</a><a class="button" href="/report.csv">CSV</a><a class="button" href="/report.json">JSON</a></div></section>
+    </aside>
+  </div>
+</main>
+
+<footer>Levels are relative to your own scan with everything off. This is not a field strength and says nothing about any limit or standard. Live receives one band at a time: the others are not being received.</footer>
+</body>
+</html>
