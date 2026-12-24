@@ -1,6 +1,6 @@
 # Runtime
-numpy>=1.26
-jsonschema>=4.21
+numpy>=1.24
+jsonschema>=4.10
 # rtl_power and librtlsdr are SYSTEM packages, not wheels:
 #   sudo apt install rtl-sdr
 

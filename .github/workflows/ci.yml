@@ -1,14 +1,52 @@
 name: ci
-on: [push, pull_request]
+on:
+  push:
+    branches: ["**"]
+  pull_request:          # for forks, whose pushes do not run here
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
         with: { python-version: "3.11" }
       # No receiver in CI. The library is there for the test of the binding only.
       - run: sudo apt-get update && sudo apt-get install -y librtlsdr-dev
       - run: pip install -r requirements.txt
       - run: ruff check .
       - run: pytest
+
+  # Does not wait for the tests: a branch with a red test still gets its packages.
+  packages:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0               # a release tag is checked against the program
+
+      - name: DEB
+        run: packaging/build_deb.sh dist
+
+      - name: OTA
+        run: ota/build_ota.sh dist/*.deb dist
+
+      - name: Contents and checksums
+        run: |
+          cd dist
+          for f in *.deb; do dpkg-deb -I "$f"; dpkg-deb -c "$f"; done
+          for f in *.tgz; do tar -tvzf "$f"; done
+          sha256sum *.deb *.tgz | tee SHA256SUMS
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+
+      - name: Install on the Debian of the RB-01
+        run: packaging/check_install.sh dist
