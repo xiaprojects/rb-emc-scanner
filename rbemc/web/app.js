@@ -354,7 +354,7 @@ const page = () => PAGES.includes(location.hash.slice(1)) ? location.hash.slice(
 function draw() {
   if (!state) return;
   const at = page();
-  PAGES.forEach((p) => { $(p).hidden = p !== at; });
+  PAGES.forEach((p) => { $("page-" + p).hidden = p !== at; });
   document.querySelectorAll("nav a").forEach((a) => {
     if (a.hash === "#" + (at === "hunt" ? "live" : at)) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
