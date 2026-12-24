@@ -4,7 +4,7 @@ Finds the radio interference that an aircraft's own avionics make, using the RTL
 many builders already have. It scans with everything off, then with one device on at a time, and
 says what each device added: "display adds 18 dB at 121.5 MHz".
 
-**Status: built, 2026-12-24.** Code and automated tests exist. It has not yet run with a real
+**Status: built, 2026-12-25.** Code and automated tests exist. It has not yet run with a real
 receiver, on a bench or on an aircraft.
 
 It is not a certification test. Levels are relative, and an empty report does not show that there
@@ -41,8 +41,28 @@ New to this? Start with the [tutorial for builders](docs/builder-guide.md): what
 the part that radiates, and how to confirm a cure. [frequencies.md](docs/frequencies.md) lists the
 frequencies that matter to each device.
 
+There are two ways to work, with the same scan files and the same report.
+
+**In a browser**, on this computer or on a phone in the same network:
+
 ```bash
-rbemc guide        # the whole procedure, step by step
+rbemc web          # prints the addresses to open, and the code for other computers
+```
+
+It shows one band live, once a second, against a reference with everything off: switch a charger on and
+see what it adds. It also leads through the scans and shows the report. A drawing of it is in
+[plan-web.md](docs/plan-web.md).
+
+- It listens on every network of the computer, port 8092. Other computers need the code, which is new each
+  time. The connection is not encrypted, so use a network you trust. `--host 127.0.0.1` keeps
+  it on this computer, `--port` changes the port.
+- `--dir FOLDER` goes on with the scans of an earlier session.
+- Live is for searching. Only the scans tell what each device adds.
+
+**In the terminal**, step by step:
+
+```bash
+rbemc guide        # the whole procedure
 ```
 
 Or by hand, with the antenna in one fixed place:
@@ -66,10 +86,16 @@ rbemc compare                                       # report.html, report.csv, r
 Settings: [rbemc/data/config.json](rbemc/data/config.json). Put only what you change in
 `~/.config/rbemc/config.json`, for example `{"scan": {"antenna": "short whip"}}`.
 
+## Planned
+
+Listen to the selected frequency in the browser, AM and FM, to tell a radio station from the buzz of a
+supply: `RBP-007`, see [plan-web.md](docs/plan-web.md#next-listen-to-am-and-fm). No code yet.
+
 ## Development
 
-Requirement: `RBP-004` in [rb-platform](https://github.com/xiaprojects/rb-platform). Design:
-[docs/plan.md](docs/plan.md). No receiver is needed:
+Requirements: `RBP-004` and `RBP-006` in
+[rb-platform](https://github.com/xiaprojects/rb-platform). Design: [docs/plan.md](docs/plan.md) and
+[docs/plan-web.md](docs/plan-web.md). No receiver is needed:
 
 ```bash
 .venv/bin/pip install -r requirements.txt
