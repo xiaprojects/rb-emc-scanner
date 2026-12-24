@@ -76,14 +76,29 @@ threshold comes from off-1 against off-2, not from a fixed number.
 
 ## Steps
 
-1. Copy the skeleton from `rb-sdr-radio`.
-2. `compare` with synthetic scans: one line, a comb, wide noise, a station that comes and goes.
-3. `scan` with a real receiver: time for 24–1000 MHz and the spur list with a 50 Ω load.
+1. Skeleton from `rb-sdr-radio`: **built**. The configuration is inside the package, so that
+   `pip install` works on a laptop.
+2. `compare` with synthetic scans (one line, a comb, wide noise, a station that comes and goes):
+   **built**.
+3. `scan` and `guide`: **built**, tested with a fake `rtl_power` and a fake `librtlsdr`. Still open
+   with a real receiver: see below.
 4. Bench trial with a known noisy USB supply.
 5. One aircraft, with the owner. Then a page in `rb-manuals`.
 6. Maybe an RB-01 addon, once the command-line tool is trusted.
 
+## To measure with a real receiver
+
+- The time for a whole scan. Estimated at two to three minutes: 12 chunks of 10 s, plus the start.
+- The spur list with a 50 Ω load, and the default gain of 32.8 dB (taken from `rb-sdr-radio`)
+  near a strong FM station.
+- That the tuner prints one "PLL not locked" at start-up and no more. This is from the source of
+  rtl-sdr 2.0.2; if a receiver prints more, `scan` would refuse good chunks.
+- Whether an R820T still locks at GPS L1 when hot. If not, the report says GPS was not scanned.
+- `rtl_power` on the Pi, and the driver check for the V4.
+- False findings with real stations. In simulation, FM stations moving by 3 dB gave one in 24
+  comparisons, outside the aircraft bands.
+
 ## To decide
 
-1. Which receiver to recommend: proposed RTL-SDR Blog V4. It needs a recent driver on the Pi.
-2. Is GPS L1 included, although it is above 1 GHz? Proposed: yes.
+1. Which receiver to recommend: still open. Proposed RTL-SDR Blog V4. It needs a recent driver on the Pi.
+2. Is GPS L1 included, although it is above 1 GHz? Built as proposed: yes.

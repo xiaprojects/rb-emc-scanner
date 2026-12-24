@@ -1,9 +1,65 @@
 # rb-emc-scanner
 
-A planned tool to find the radio interference that an aircraft's own avionics make, using the
-RTL-SDR receiver many builders already have.
+Finds the radio interference that an aircraft's own avionics make, using the RTL-SDR receiver
+many builders already have. It scans with everything off, then with one device on at a time, and
+says what each device added: "display adds 18 dB at 121.5 MHz".
 
-**Status: plan, 2026-12-24. There is no code yet.** Start with [docs/plan.md](docs/plan.md).
+**Status: built, 2026-12-24.** Code and automated tests exist. It has not yet run with a real
+receiver, on a bench or on an aircraft.
 
-It will not be a certification test. It compares, on the same aircraft with the same receiver, what
-changes when a device is switched on.
+It is not a certification test. Levels are relative, and an empty report does not show that there
+is no interference. It only receives, works offline, and is for use on the ground.
+
+## Install
+
+Linux, Python 3.11 or later:
+
+```bash
+sudo apt install rtl-sdr python3-venv
+python3 -m venv .venv
+.venv/bin/pip install .
+.venv/bin/rbemc devices
+```
+
+An RTL-SDR Blog V4 also needs the driver of its vendor: with the stock one it receives nothing
+usable, and `rbemc` refuses it. It is the only one that scans below 24 MHz.
+
+## Use
+
+```bash
+rbemc guide        # the whole procedure, step by step
+```
+
+Or by hand, with the antenna in one fixed place:
+
+```bash
+rbemc scan --label off-1 --antenna "short whip, on the glareshield"    # everything off
+rbemc scan --label off-2 --antenna "short whip, on the glareshield"
+rbemc scan --label display --antenna "short whip, on the glareshield"  # only the display on
+rbemc scan --label off-3 --antenna "short whip, on the glareshield"    # everything off again
+rbemc compare                                       # report.html, report.csv, report.json
+```
+
+- `load-1` is a scan with a 50 Ω load instead of the antenna. It shows the receiver's own false
+  signals (`rbemc spurs load-1`), and the report then marks them.
+- `display-2` is a second scan of `display`. Only what is in both counts, which removes stations
+  that were on the air by chance. Do this to confirm a finding.
+- If a scan says the receiver is overloaded, repeat **all** the scans with a lower `--gain`.
+- Scans with a different gain, receiver, antenna or setting are not compared.
+- Scans and reports stay on your computer. Scan files hold the serial number of the receiver.
+
+Settings: [rbemc/data/config.json](rbemc/data/config.json). Put only what you change in
+`~/.config/rbemc/config.json`, for example `{"scan": {"antenna": "short whip"}}`.
+
+## Development
+
+Requirement: `RBP-004` in [rb-platform](https://github.com/xiaprojects/rb-platform). Design:
+[docs/plan.md](docs/plan.md). No receiver is needed:
+
+```bash
+.venv/bin/pip install -r requirements.txt
+.venv/bin/ruff check .
+.venv/bin/pytest
+```
+
+Licence: AGPL-3.0 ([LICENSE](LICENSE)).

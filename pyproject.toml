@@ -1,0 +1,33 @@
+[project]
+name = "rb-emc-scanner"
+version = "0.1.0"
+description = "Finds the radio interference an aircraft's own avionics make, with an RTL-SDR"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "jsonschema>=4.21"]
+
+[project.scripts]
+rbemc = "rbemc.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["rbemc*"]
+
+[tool.setuptools.package-data]
+rbemc = ["data/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q --strict-markers"
+markers = ["librtlsdr: needs the real librtlsdr shared library"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "C4", "SIM"]

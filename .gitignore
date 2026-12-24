@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+/build/
+/dist/
+.vscode/
+# Scans and reports of somebody's aircraft stay on their computer
+/rbemc-*/
+*.scan.json
+/report.*
