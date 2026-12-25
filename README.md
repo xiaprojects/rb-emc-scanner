@@ -12,7 +12,18 @@ is no interference. It only receives, works offline, and is for use on the groun
 
 ## Install
 
-Linux, Python 3.11 or later:
+On a Raspberry Pi or a computer with Debian 13 (Trixie), with the DEB of a release or of a
+[build](https://github.com/xiaprojects/rb-emc-scanner/actions):
+
+```bash
+sudo apt install ./rb-emc-scanner-*-all.deb
+```
+
+It can be installed on an RB-01, which updates it from its update page, but scan with a laptop or a
+second Pi: the RB-01 is never "off" for a scanner that runs on it, and the services that use the
+receiver would have to be stopped first.
+
+Or from the source, on any Linux with Python 3.11 or later:
 
 ```bash
 sudo apt install rtl-sdr python3-venv
@@ -61,5 +72,17 @@ Requirement: `RBP-004` in [rb-platform](https://github.com/xiaprojects/rb-platfo
 .venv/bin/ruff check .
 .venv/bin/pytest
 ```
+
+Packages, built by GitHub Actions on every push to any branch (rules:
+[packaging.md](https://github.com/xiaprojects/rb-platform/blob/main/docs/packaging.md)):
+
+```bash
+packaging/build_deb.sh dist               # rb-emc-scanner-<release>-all.deb
+ota/build_ota.sh dist/*.deb dist          # rbemcscanner-<number>-<date>.tgz, from the DEB
+packaging/check_install.sh dist           # install, update and remove in a Debian container
+```
+
+A release raises `__version__` in `rbemc/__init__.py`, `version` in `pyproject.toml`, and the whole
+number in `ota/rbemcscanner.version`, in one commit, tagged `v<release>`.
 
 Licence: AGPL-3.0 ([LICENSE](LICENSE)).

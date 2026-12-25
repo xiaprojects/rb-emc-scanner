@@ -1,0 +1,18 @@
+Package: rb-emc-scanner
+Version: @VERSION@
+Architecture: all
+Maintainer: XIAPROJECTS SRL <github@xiaprojects.com>
+Installed-Size: @SIZE@
+Section: hamradio
+Priority: optional
+Homepage: https://github.com/xiaprojects/rb-emc-scanner
+Depends: python3 (>= 3.11), python3-numpy (>= 1:1.24), python3-jsonschema (>= 4.10), rtl-sdr
+Description: Finds the radio interference an aircraft's own avionics make
+ Scans with an RTL-SDR receiver, first with everything off and then with one
+ device on at a time, and says what each device added. It only receives, and is
+ for use on the ground. Levels are relative: it is not a certification test.
+ .
+ Run it on a laptop or a second Raspberry Pi. On the RB-01 itself it cannot find
+ the interference of the RB-01, which is never off.
+ .
+ Start with: rbemc guide

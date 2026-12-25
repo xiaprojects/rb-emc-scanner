@@ -1,0 +1,20 @@
+#!/bin/sh
+# This file is part of RB.
+#
+# Copyright (C) 2026 XIAPROJECTS SRL
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, version 3.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+# Installed as /usr/bin/rbemc. -P: nothing in the current folder can take the place of a module.
+# -B: no compiled files in /opt, which dpkg would leave behind.
+PYTHONPATH=/opt/addons/rb-emc-scanner exec /usr/bin/python3 -P -B -m rbemc "$@"

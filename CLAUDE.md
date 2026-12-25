@@ -14,3 +14,5 @@ in `../rb-platform`; follow its `AGENTS.md`.
 - The repository is public: no registrations, no positions, no copied standards.
 - `compare.py` stays pure: no files, no receiver. `scan.py` explains what `rtl_power` hides.
 - A measurement that failed is absent from the file and stated in the report, never a number.
+- DEB and OTA package: `../rb-platform/docs/packaging.md`. The component name `rbemcscanner` never
+  changes. Dependencies must exist in Debian Trixie: `packaging/check_install.sh dist` proves it.
