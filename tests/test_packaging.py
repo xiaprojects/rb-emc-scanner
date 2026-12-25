@@ -84,7 +84,10 @@ def test_control(built):
 
 def test_both_packages_hold_every_file_of_the_program(built, ota_files):
     source = {f"opt/addons/rb-emc-scanner/{p.relative_to(ROOT)}"
-              for p in (ROOT / "rbemc").rglob("*") if p.suffix in (".py", ".json")}
+              for p in (ROOT / "rbemc").rglob("*")
+              if p.suffix in (".py", ".json") or p.parent.name == "web"}
+    assert {f"opt/addons/rb-emc-scanner/rbemc/web/{n}"
+            for n in ("index.html", "app.js", "style.css")} <= source
     assert source <= set(ota_files)
     extra = {"usr/bin/rbemc", "opt/stratux/rbemcscanner.version",
              "usr/share/doc/rb-emc-scanner/copyright"}

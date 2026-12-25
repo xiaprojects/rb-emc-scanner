@@ -1,7 +1,7 @@
 # CLAUDE.md - rb-emc-scanner
 
-Built, not yet run with a receiver. Read [docs/plan.md](docs/plan.md) first. Requirement: RBP-004
-in `../rb-platform`; follow its `AGENTS.md`.
+Built, not yet run with a receiver. Read [docs/plan.md](docs/plan.md) first. Requirements:
+RBP-004 and RBP-006 in `../rb-platform`; follow its `AGENTS.md`.
 
     .venv/bin/ruff check . && .venv/bin/pytest
     ../rb-platform/tools/check_requirements.py --repo .
@@ -13,6 +13,8 @@ in `../rb-platform`; follow its `AGENTS.md`.
 - Tests run without a receiver, on synthetic scans.
 - The repository is public: no registrations, no positions, no copied standards.
 - `compare.py` stays pure: no files, no receiver. `scan.py` explains what `rtl_power` hides.
+- `live.py` is pure too. `session.py` is the only owner of the receiver, `web.py` the only network code.
+- `rbemc/web/`: no framework, nothing loaded from elsewhere, names only as text (`textContent`).
 - A measurement that failed is absent from the file and stated in the report, never a number.
 - DEB and OTA package: `../rb-platform/docs/packaging.md`. The component name `rbemcscanner` never
   changes. Dependencies must exist in Debian Trixie: `packaging/check_install.sh dist` proves it.

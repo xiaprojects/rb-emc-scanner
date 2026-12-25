@@ -186,6 +186,8 @@ def test_every_source_file_has_the_licence_header():
     for path in [*(ROOT / "rbemc").glob("*.py"), *(ROOT / "tests").glob("*.py")]:
         text = path.read_text()
         assert text.startswith("# This file is part of RB.") and "Affero" in text[:700], path
+    for path in (ROOT / "rbemc" / "web").iterdir():
+        assert "Affero" in path.read_text()[:800], path
 
 
 def test_versions_and_requirements_agree():

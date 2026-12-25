@@ -65,12 +65,36 @@ if mode == "dropped":
     err("Error: dropped samples.\\n")
 if mode == "garbage":
     print("nonsense"); sys.exit(0)
-for h in range(hops - (mode == "short")):
-    low = lo + h * seen
-    v = ["%.2f" % random.gauss(-60, .2) for _ in range(bins)]
-    v.append("99.00")   # the real one repeats the last value: this must never be read
-    print("2026-01-01, 00:00:00, %d, %d, %.2f, 512, %s"
-          % (low, low + seen, seen / bins, ", ".join(v)))
+def rows(add=()):
+    for h in range(hops - (mode == "short")):
+        low = lo + h * seen
+        v = []
+        for b in range(bins):
+            at = (low + b * seen / bins) / 1e6
+            v.append("%.2f" % (random.gauss(-60, .2)
+                               + sum(d for a, z, d in add if a <= at <= z)))
+        v.append("99.00")   # the real one repeats the last value: this must never be read
+        print("2026-01-01, 00:00:00, %d, %d, %.2f, 512, %s"
+              % (low, low + seen, seen / bins, ", ".join(v)))
+    sys.stdout.flush()
+if "-1" not in args:        # it streams: a set at each interval, faster here to save time
+    pace = float(os.environ.get("FAKE_PACE", "0.05"))
+    while True:
+        time.sleep(pace)
+        mode = open(os.path.join(here, "mode")).read().split()[0]
+        noise = os.path.join(here, "noise")
+        if mode == "silent":
+            continue
+        if mode == "gone":
+            err("Error: dropped samples.\\nusb gone\\n"); sys.exit(1)
+        if mode == "dropped":
+            err("Error: dropped samples.\\n")
+        if mode == "unlocked":
+            err("[R82XX] PLL not locked!\\n")
+        rows(json.load(open(noise)) if os.path.exists(noise) else ())
+time.sleep(float(os.environ.get("FAKE_SCAN", "0")))
+noise = os.path.join(here, "noise")
+rows(json.load(open(noise)) if os.path.exists(noise) else ())
 err("\\nUser cancel, exiting...\\n")
 '''
 
@@ -143,6 +167,12 @@ class FakePower:
 
     def set(self, mode: str, from_mhz: float = 0) -> None:
         (self.folder / "mode").write_text(f"{mode} {from_mhz}")
+
+    def noise(self, *added) -> None:
+        """What a device adds from now on: (from MHz, to MHz, dB)."""
+        tmp = self.folder / "noise.tmp"
+        tmp.write_text(json.dumps(added))
+        tmp.replace(self.folder / "noise")
 
     def calls(self) -> list[list[str]]:
         file = self.folder / "calls"

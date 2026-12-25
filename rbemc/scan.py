@@ -33,6 +33,8 @@ from __future__ import annotations
 import math
 import re
 import subprocess
+import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -43,9 +45,25 @@ import numpy as np
 from rbemc import __version__, scanfile, sdr
 from rbemc.sdr import SdrError
 
-__all__ = ["Sweep", "chunks", "parse_csv", "run_scan", "sweep_fault"]
+__all__ = ["ScanStopped", "Setup", "Sweep", "chunks", "parse_csv", "power_command", "prepare",
+           "run_scan", "sweep_fault"]
 
 Hop = tuple[float, float, list[float]]
+
+
+class ScanStopped(SdrError):
+    """The scan was stopped by the user. Nothing was written."""
+
+
+@dataclass(frozen=True)
+class Setup:
+    """The receiver, as a scan and the live view use it."""
+
+    index: int
+    info: sdr.DeviceInfo
+    tuner: str
+    gain_db: float
+    gains_db: tuple[float, ...]
 
 
 @dataclass
@@ -100,19 +118,37 @@ def sweep_fault(stderr: str, rows: int, gain_db: float) -> str:
     return ""
 
 
-def _run(command: list[str], timeout: float) -> tuple[int, str, str]:
+def power_command(cfg: dict, index: int, gain_db: float, low_mhz: float, high_mhz: float,
+                  seconds: int) -> list[str]:
+    """rtl_power over one range, writing to its output every `seconds` until it is stopped."""
+    s = cfg["scan"]
+    command = [s["rtl_power"], "-d", str(index), "-g", f"{gain_db:.1f}",
+               "-f", f"{round(low_mhz * 1e6)}:{round(high_mhz * 1e6)}:{round(s['bin_khz'] * 1e3)}",
+               "-i", str(seconds), "-w", s["window"], "-c", f"{s['crop_percent']}%"]
+    return command + (["-p", str(cfg["sdr"]["ppm"])] if cfg["sdr"]["ppm"] else [])
+
+
+def _run(command: list[str], timeout: float,
+         stop: threading.Event | None = None) -> tuple[int, str, str]:
     """Run rtl_power. However this ends, the process is gone and the receiver is free."""
     try:
         process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, text=True, errors="replace")
     except OSError as e:
         raise SdrError(f"cannot run {command[0]} ({e.strerror}): sudo apt install rtl-sdr") from e
+    end = time.monotonic() + timeout
     try:
-        out, err = process.communicate(timeout=timeout)
-        return process.returncode, out, err
-    except subprocess.TimeoutExpired as e:
-        raise SdrError(f"rtl_power gave no result in {timeout:.0f} s: unplug the receiver, "
-                       "plug it in again and repeat") from e
+        while True:
+            try:
+                left = max(0.0, end - time.monotonic())
+                out, err = process.communicate(timeout=min(left, 0.25) if stop else left)
+                return process.returncode, out, err
+            except subprocess.TimeoutExpired as e:
+                if stop and stop.is_set():
+                    raise ScanStopped("the scan was stopped") from e
+                if time.monotonic() >= end:
+                    raise SdrError(f"rtl_power gave no result in {timeout:.0f} s: unplug the "
+                                   "receiver, plug it in again and repeat") from e
     finally:
         if process.poll() is None:
             process.terminate()
@@ -124,20 +160,18 @@ def _run(command: list[str], timeout: float) -> tuple[int, str, str]:
 
 
 def sweep(cfg: dict, index: int, gain_db: float, ranges: list[tuple[float, float]],
-          say: Callable[[str], None]) -> Sweep:
+          say: Callable[[str], None], stop: threading.Event | None = None,
+          progress: Callable[[int, int, float, float], None] | None = None) -> Sweep:
     s = cfg["scan"]
     result = Sweep()
     parts = chunks(ranges, s["chunk_mhz"])
     for n, (lo, hi) in enumerate(parts, 1):
         say(f"  {n}/{len(parts)}  {lo:.1f} to {hi:.1f} MHz")
-        command = [s["rtl_power"], "-d", str(index), "-g", f"{gain_db:.1f}",
-                   "-f", f"{round(lo * 1e6)}:{round(hi * 1e6)}:{round(s['bin_khz'] * 1e3)}",
-                   "-i", str(s["integration_s"]), "-1", "-w", s["window"],
-                   "-c", f"{s['crop_percent']}%"]
-        if cfg["sdr"]["ppm"]:
-            command += ["-p", str(cfg["sdr"]["ppm"])]
+        if progress:
+            progress(n, len(parts), lo, hi)
+        command = [*power_command(cfg, index, gain_db, lo, hi, s["integration_s"]), "-1"]
         for _attempt in range(2):
-            code, out, err = _run(command, timeout=3 * s["integration_s"] + 60)
+            code, out, err = _run(command, timeout=3 * s["integration_s"] + 60, stop=stop)
             if code != 0:
                 raise SdrError(f"rtl_power failed ({code}): " + " | ".join(err.split("\n")[-4:]))
             hops = parse_csv(out)
@@ -163,18 +197,8 @@ def _strongest(hops: list[Hop], count: int = 3) -> list[float]:
     return [low + step * len(levels) / 2 for low, step, levels in best]
 
 
-def run_scan(cfg: dict, label: str, folder: Path, *, device: str | None = None,
-             overwrite: bool = False, say: Callable[[str], None] = print) -> Path:
-    """Sweep once and write `<label>.scan.json`. Raises `SdrError` or `ScanFileError`."""
-    kind, device = scanfile.classify(label, device)
-    path = scanfile.path_for(folder, label)
-    if path.exists() and not overwrite:
-        raise scanfile.ScanFileError(f"{path} exists: choose another label, or --force")
-    antenna = "50 ohm load" if kind == "load" else cfg["scan"]["antenna"].strip()
-    if not antenna:
-        raise SdrError("say which antenna is on the receiver and where it is, for example "
-                       "--antenna 'short whip, on the glareshield'")
-
+def prepare(cfg: dict, say: Callable[[str], None] = print) -> Setup:
+    """Find the receiver and the gain it will really use, and leave it free. Raises `SdrError`."""
     devices = sdr.list_devices()
     index, warning = sdr.resolve_device(cfg["sdr"], [d.serial for d in devices])
     if warning:
@@ -187,16 +211,36 @@ def run_scan(cfg: dict, label: str, folder: Path, *, device: str | None = None,
         tuner = receiver.tuner
         if tuner == "unknown":
             raise SdrError("librtlsdr does not recognise the tuner of this receiver")
-        gain_db = sdr.snap_gain(cfg["sdr"]["gain_db"], receiver.gains_db())
+        gains = receiver.gains_db()
+    gain_db = sdr.snap_gain(cfg["sdr"]["gain_db"], gains)
     if gain_db == -10.0:
         raise SdrError("rtl_power takes a gain of -10 dB as automatic: choose another")
+    return Setup(index, info, tuner, gain_db, tuple(gains))
+
+
+def run_scan(cfg: dict, label: str, folder: Path, *, device: str | None = None,
+             overwrite: bool = False, say: Callable[[str], None] = print,
+             stop: threading.Event | None = None,
+             progress: Callable[[int, int, float, float], None] | None = None) -> Path:
+    """Sweep once and write `<label>.scan.json`. Raises `SdrError` or `ScanFileError`."""
+    kind, device = scanfile.classify(label, device)
+    path = scanfile.path_for(folder, label)
+    if path.exists() and not overwrite:
+        raise scanfile.ScanFileError(f"{path} exists: choose another label, or --force")
+    antenna = "50 ohm load" if kind == "load" else cfg["scan"]["antenna"].strip()
+    if not antenna:
+        raise SdrError("say which antenna is on the receiver and where it is, for example "
+                       "--antenna 'short whip, on the glareshield'")
+
+    setup = prepare(cfg, say)
+    index, info, tuner, gain_db = setup.index, setup.info, setup.tuner, setup.gain_db
     ranges = sdr.usable_ranges(cfg["scan"]["ranges_mhz"], tuner, info.is_blog_v4)
     if not ranges:
         raise SdrError(f"the {tuner} tuner reaches none of the configured ranges")
 
     started = datetime.now(UTC)
     say(f"{label}: {info.product or info.name}, {tuner} tuner, fixed gain {gain_db:g} dB")
-    result = sweep(cfg, index, gain_db, ranges, say)
+    result = sweep(cfg, index, gain_db, ranges, say, stop, progress)
 
     clipping = None
     try:

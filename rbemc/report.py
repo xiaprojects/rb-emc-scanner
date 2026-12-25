@@ -31,9 +31,11 @@ from html import escape
 from pathlib import Path
 
 from rbemc import __version__
+from rbemc.bands import BANDS
 from rbemc.compare import Comparison, Finding
 
-__all__ = ["LIMITS", "NOTHING", "as_csv", "as_html", "as_json", "as_text", "write"]
+__all__ = ["LIMITS", "NOTHING", "advice", "as_csv", "as_html", "as_json", "as_table", "as_text",
+           "gap_lines", "write"]
 
 LIMITS = (
     "Levels are relative: dB above the scan with everything off, on this aircraft, with this "
@@ -81,14 +83,14 @@ def _sentence(f: Finding) -> str:
             + (f"; {note}" if note else ""))
 
 
-def _gap_lines(c: Comparison) -> list[str]:
+def gap_lines(c: Comparison) -> list[str]:
     return [f"{g.low_mhz:g} to {g.high_mhz:g} MHz"
             + (f" (only for: {', '.join(g.devices)})" if g.devices else "")
             + (" - switching supplies are often strongest here"
                if g.low_mhz == 0 and g.high_mhz > 1 else "") for g in c.gaps]
 
 
-def _advice(c: Comparison) -> list[str]:
+def advice(c: Comparison) -> list[str]:
     shapes = " ".join(f.shape for f in c.findings if not f.receiver_spur)
     return [text for word, text in TRY if word in shapes] if shapes else []
 
@@ -114,9 +116,9 @@ def as_text(c: Comparison) -> str:
     out += ["", "Bands, most serious first (smallest increase it could show)"]
     out += [f"  {b.name:18s} scanned: {b.scanned:7s}"
             + (f" {b.smallest_db:.1f} dB" if b.smallest_db is not None else "") for b in c.bands]
-    out += ["", "NOT scanned", *(f"  {line}" for line in _gap_lines(c) or ["nothing is missing"])]
-    if advice := _advice(c):
-        out += ["", "Things to try", *(f"  - {a}" for a in advice)]
+    out += ["", "NOT scanned", *(f"  {line}" for line in gap_lines(c) or ["nothing is missing"])]
+    if tips := advice(c):
+        out += ["", "Things to try", *(f"  - {a}" for a in tips)]
     out += ["", *LIMITS]
     return "\n".join(out) + "\n"
 
@@ -135,6 +137,27 @@ def as_csv(c: Comparison) -> str:
         row = asdict(f)
         writer.writerow(["" if row[k] is None else row[k] for k in _COLUMNS])
     return out.getvalue()
+
+
+def as_table(c: Comparison) -> list[dict]:
+    """Bands against devices, for the web page. A cell without a finding says what is known:
+    "under" some level, "partly" scanned, or "no", not scanned at all."""
+    out = []
+    for band, view in zip(BANDS, c.bands, strict=True):
+        cells = []
+        for device in c.devices:
+            holes = [(max(g.low_mhz, band.low_mhz), min(g.high_mhz, band.high_mhz))
+                     for g in c.gaps if not g.devices or device in g.devices]
+            missing = sum(hi - lo for lo, hi in holes if hi > lo)
+            scanned = ("yes" if missing <= 0 else
+                       "no" if missing >= 0.99 * (band.high_mhz - band.low_mhz) else "partly")
+            own = [f for f in c.findings
+                   if f.device == device and f.band == band.name and not f.receiver_spur]
+            best = max(own, key=lambda f: f.increase_db, default=None)
+            cells.append({"device": device, "scanned": scanned, "under_db": view.smallest_db,
+                          "finding": asdict(best) if best else None, "findings": len(own)})
+        out.append({"band": band.name, "who": band.who, "cells": cells})
+    return out
 
 
 _STYLE = """
@@ -186,14 +209,14 @@ def as_html(c: Comparison) -> str:
         parts.append("<p>No increase was found in the aircraft bands that were scanned.</p>")
     else:
         parts.append(f"<p>{escape(NOTHING)}</p>")
-    parts.append("<h2>Not scanned</h2>" + _list(_gap_lines(c) or ["Nothing is missing."]))
+    parts.append("<h2>Not scanned</h2>" + _list(gap_lines(c) or ["Nothing is missing."]))
     parts.append("<h2>Bands, most serious first</h2>" + _table(
         [("Band", False), ("Who suffers", False), ("Scanned", False),
          ("Smallest increase it could show, dB", True)],
         [[b.name, b.who, b.scanned, "" if b.smallest_db is None else f"{b.smallest_db:.1f}"]
          for b in c.bands]))
-    if advice := _advice(c):
-        parts.append("<h2>Things to try</h2>" + _list(advice))
+    if tips := advice(c):
+        parts.append("<h2>Things to try</h2>" + _list(tips))
     if c.findings:
         parts.append("<h2>All findings</h2>")
         if len(c.findings) > _HTML_ROWS:

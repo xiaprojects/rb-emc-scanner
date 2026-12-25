@@ -40,6 +40,23 @@ a check on that receiver.
 Before you scan, rule out the simple causes: a loose antenna connector, a damaged coaxial cable, a GPS
 antenna under metal or carbon.
 
+## Look at it live
+
+`rbemc web` shows one band in a browser, once a second. It is the quickest way to get a first idea, and to
+try a cure. Everything in [Prepare](#1-prepare) applies here too.
+
+1. Start `rbemc web` and open the address that it prints. On a phone in the same network, use the
+   address with the code.
+2. Choose the band of your problem, with everything off. Tap **Everything is off: take the reference** and
+   touch nothing for 10 seconds.
+3. Switch one device on, and tap its name to mark the moment. What it adds appears in a second or two.
+4. To find the part that radiates, use a small loop as the antenna, take a new reference, and tap **Find the
+   cable**.
+
+Take a new reference when the antenna moves, or after some minutes. A line can also be a station on the
+air: switch the device off, and see whether the line goes. Live only searches: the scans below say what each
+device adds, and give the report. They can be made in the browser too, under **Measure**.
+
 ## 1. Prepare
 
 1. Install the program ([README](../README.md#install)) and try `rbemc devices` at home.

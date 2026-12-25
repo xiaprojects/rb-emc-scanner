@@ -38,7 +38,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 STAGE="$WORK/root"
 install -d "$STAGE/DEBIAN"
-(cd "$ROOT" && find rbemc -type f \( -name '*.py' -o -name '*.json' \) -print0) |
+(cd "$ROOT" && find rbemc -type f \( -name '*.py' -o -name '*.json' -o -path 'rbemc/web/*' \) -print0) |
   while IFS= read -r -d '' f; do
     install -D -m 0644 "$ROOT/$f" "$STAGE/opt/addons/$PACKAGE/$f"
   done
